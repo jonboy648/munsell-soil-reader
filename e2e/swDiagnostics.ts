@@ -64,3 +64,18 @@ export async function recordFirstInstall(
     }
   }
 }
+
+/** Install before navigation, then capture a stall while the test still has a page. */
+export async function recordWorkerReadiness(page: Page, info: TestInfo): Promise<() => Promise<void>> {
+  const capture = await recordFirstInstall(page, info, "worker-ready-lifecycle")
+  return async () => {
+    let snapshot: Promise<void> | undefined
+    const timer = setTimeout(() => { snapshot = capture() }, 10_000)
+    try {
+      await page.evaluate(() => navigator.serviceWorker.ready)
+    } finally {
+      clearTimeout(timer)
+      await snapshot
+    }
+  }
+}

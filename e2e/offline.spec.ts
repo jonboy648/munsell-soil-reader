@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { chromium, devices, expect, test as base, type BrowserContext, type Locator, type Page } from "@playwright/test"
 import type { XY } from "../src/engine"
-import { recordFirstInstall } from "./swDiagnostics"
+import { recordFirstInstall, recordWorkerReadiness } from "./swDiagnostics"
 import { SIM_CORNERS, SIM_HEIGHT, SIM_SPOT, SIM_WIDTH } from "../src/engine/simulate"
 
 /** A stand-in for soil.joncackler.com that can publish new versions of the app. */
@@ -144,17 +144,9 @@ test("diagnostic control: rejected worker is captured", async ({ page, site }, i
 
 /** Open the app, let its service worker install, then reload so the page is one it controls. */
 async function openControlled(page: Page, url = "/") {
-  const capture = await recordFirstInstall(page, test.info(), "controlled-page-ready-lifecycle")
+  const waitForWorker = await recordWorkerReadiness(page, test.info())
   await page.goto(url)
-  // Capture a stalled install while the page is available, before the test timeout closes it.
-  let snapshot: Promise<void> | undefined
-  const timer = setTimeout(() => { snapshot = capture() }, 10_000)
-  try {
-    await page.evaluate(() => navigator.serviceWorker.ready)
-  } finally {
-    clearTimeout(timer)
-    await snapshot
-  }
+  await waitForWorker()
   await page.reload()
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))

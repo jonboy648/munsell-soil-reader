@@ -75,7 +75,7 @@ jobs:
         if: success() && matrix.engine == 'webkit'
         env:
           E2E_RESULTS: webkit-offline-results.json
-        run: npm run test:e2e -- e2e/offline.spec.ts --project=webkit-sw --repeat-each=10 --retries=0
+        run: npm run test:e2e -- e2e/offline.spec.ts --project=webkit-sw --repeat-each=10 --retries=0 --trace=retain-on-failure
 
       - name: Summarize WebKit offline repeats
         if: always() && matrix.engine == 'webkit' && steps.webkit_repeat.outcome != 'skipped'

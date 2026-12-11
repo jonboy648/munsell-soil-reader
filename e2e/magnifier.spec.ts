@@ -541,6 +541,32 @@ test("a press the browser cancels places nothing", async ({ page }) => {
   await expectNothingPlaced(page, touch.lens)
 })
 
+// Synthetic pointers exercise application state. The CDP tests above cover native gestures.
+for (const ending of ["pointerup", "pointercancel"] as const) {
+  test(`a held touch handles ${ending} on the Photo`, async ({ page }) => {
+    await pickExample(page, "Warm shop light")
+    const photo = page.getByTestId("photo")
+    const lens = page.getByTestId("magnifier")
+    const at = await onScreen(page, TL)
+    const pointer = { pointerType: "touch", pointerId: 73, isPrimary: true, button: 0,
+      clientX: at.x, clientY: at.y }
+
+    // A synthetic pointer has no native capture target. Dispatch directly to this canvas.
+    await photo.evaluate(canvas => {
+      canvas.setPointerCapture = () => {}
+    })
+    await photo.dispatchEvent("pointerdown", { ...pointer, buttons: 1 })
+    await expect(lens).toBeVisible()
+    await photo.dispatchEvent(ending, { ...pointer, buttons: 0 })
+    if (ending === "pointercancel") {
+      await expectNothingPlaced(page, lens)
+    } else {
+      await expect(lens).toHaveCount(0)
+      await expect(page.getByTestId("corner-prompt")).toContainText(SECOND_CORNER)
+    }
+  })
+}
+
 test("the mouse works: a click places a point, and press-drag-release places it at the release", async ({ page }) => {
   await pickExample(page, "Warm shop light")
   const mouse = page.mouse

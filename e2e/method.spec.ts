@@ -2,6 +2,7 @@
 // with the engine's own thresholds, lists every credit with its license and opens the full text,
 // says the 20-soil test has not run, marks what is not in this version, and works with no network.
 import { expect, test, type Page } from "@playwright/test"
+import { recordWorkerReadiness } from "./swDiagnostics"
 
 async function openMethodPage(page: Page) {
   await page.goto("/")
@@ -264,8 +265,9 @@ test.describe("with no network", () => {
   test.use({ serviceWorkers: "allow" })
 
   test("the page opens after the first visit, from the link and by reload", async ({ page, context }) => {
+    const waitForWorker = await recordWorkerReadiness(page, test.info())
     await page.goto("/")
-    await page.evaluate(() => navigator.serviceWorker.ready)
+    await waitForWorker()
     await page.reload()
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
 
@@ -287,9 +289,10 @@ test.describe("with no network", () => {
   })
 
   test("a first visit straight to the method page still installs, and works offline", async ({ page, context }) => {
+    const waitForWorker = await recordWorkerReadiness(page, test.info())
     await page.goto("/#method")
     await expect(page.getByTestId("method-page")).toBeVisible()
-    await page.evaluate(() => navigator.serviceWorker.ready)
+    await waitForWorker()
     await page.reload()
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
 
@@ -301,9 +304,10 @@ test.describe("with no network", () => {
   })
 
   test("the ready-offline notice is still there after a visit to the method page", async ({ page }) => {
+    const waitForWorker = await recordWorkerReadiness(page, test.info())
     await page.goto("/#method")
     await expect(page.getByTestId("method-page")).toBeVisible()
-    await page.evaluate(() => navigator.serviceWorker.ready)
+    await waitForWorker()
     await page.getByTestId("back-to-reader").first().click()
     await expect(page.getByTestId("offline-notice")).toContainText("Ready to work offline")
   })
